@@ -4,3 +4,32 @@ packages:
   - server
   - ui
   - cli
+
+# --- Supply-chain hardening ---
+# Cooldown: refuse to install any package version published less than N minutes
+# ago. Freshly-published malicious versions are usually caught & yanked within
+# days, so a 7-day (10080 min) window avoids the riskiest just-released builds.
+minimumReleaseAge: 10080
+
+# Force transitive deps to patched versions (fixes advisories surfaced by
+# `pnpm audit`). Each pin must also satisfy the cooldown above.
+# Same-major pins only; drop a line once its parent ships the fix.
+#   - js-yaml 4: via ui > @mdxeditor/editor (exact-pins 4.1.1 even in latest 3.x)
+#   - postcss-selector-parser 6: via ui > @tailwindcss/typography (exact-pins 6.0.10)
+overrides:
+  "js-yaml@>=4 <5": "4.3.2"
+  "postcss-selector-parser@>=6 <6.1.5": "6.1.6"
+
+# pnpm 10 default-DENIES dependency build/lifecycle scripts. Packages that
+# legitimately need a build step must be explicitly allowlisted below.
+#   - esbuild                 : postinstall verifies/installs the platform binary
+#   - @embedded-postgres/<os> : postinstall re-creates the dylib/so symlinks the
+#                               bundled Postgres needs (dev DB in server/cli).
+# Everything else (es5-ext funding notice, drizzle-kit/tsx/vite nested esbuild
+# copies resolve via the esbuild entry) is denied.
+onlyBuiltDependencies:
+  - esbuild
+  - "@embedded-postgres/darwin-arm64"
+  - "@embedded-postgres/darwin-x64"
+  - "@embedded-postgres/linux-arm64"
+  - "@embedded-postgres/linux-x64"
